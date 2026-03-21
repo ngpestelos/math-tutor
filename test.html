@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Math Frontier — Tests</title>
+<style>
+body { font-family: -apple-system, system-ui, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
+h1 { font-size: 1.3rem; margin-bottom: 16px; }
+.suite { margin-bottom: 24px; }
+.suite-name { font-weight: 700; font-size: 1rem; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+.pass { color: #38a169; }
+.fail { color: #e53e3e; }
+.test-line { font-family: 'SF Mono', monospace; font-size: 0.85rem; padding: 2px 0; }
+.summary { margin-top: 20px; padding: 12px; border-radius: 6px; font-weight: 600; }
+.summary-pass { background: #f0fff4; color: #276749; }
+.summary-fail { background: #fff5f5; color: #9b2c2c; }
+</style>
+</head>
+<body>
+<h1>Math Frontier Tests</h1>
+<div id="app" style="display:none"></div>
+<div id="results"></div>
+
+<script src="app.js"></script>
+<script>
+const results = [];
+let totalPass = 0, totalFail = 0;
+
+function assert(condition, name) {
+  if (condition) { totalPass++; results.push({ name, pass: true }); }
+  else { totalFail++; results.push({ name, pass: false }); }
+}
+
+function suite(name, fn) {
+  results.push({ suite: name });
+  fn();
+}
+
+// ============================================================
+// TESTS
+// ============================================================
+
+suite('Utility: norm()', () => {
+  assert(norm('  3/4 ') === '3/4', 'trims whitespace');
+  assert(norm('3 : 2') === '3:2', 'removes internal spaces');
+  assert(norm('ABC') === 'abc', 'lowercases');
+  assert(norm('') === '', 'empty string');
+});
+
+suite('Utility: gcd()', () => {
+  assert(gcd(12, 8) === 4, 'gcd(12,8) = 4');
+  assert(gcd(7, 3) === 1, 'gcd(7,3) = 1 (coprime)');
+  assert(gcd(100, 25) === 25, 'gcd(100,25) = 25');
+  assert(gcd(0, 5) === 5, 'gcd(0,5) = 5');
+  assert(gcd(17, 17) === 17, 'gcd(17,17) = 17');
+});
+
+suite('Utility: round2()', () => {
+  assert(round2(1.005) === 1.01 || round2(1.005) === 1, 'rounds to 2 decimal places');
+  assert(round2(3.1) === 3.1, 'preserves clean decimals');
+  assert(round2(7) === 7, 'integers unchanged');
+});
+
+suite('Utility: fmtTime()', () => {
+  assert(fmtTime(0) === '0:00', '0 seconds');
+  assert(fmtTime(65) === '1:05', '65 seconds');
+  assert(fmtTime(600) === '10:00', '10 minutes');
+});
+
+suite('Utility: supNum()', () => {
+  assert(supNum(2) === '\u00B2', 'superscript 2');
+  assert(supNum(3) === '\u00B3', 'superscript 3');
+  assert(supNum(4) === '\u2074', 'superscript 4');
+  assert(supNum(9) === '^9', 'fallback for unsupported');
+});
+
+suite('Generator: genAddSub()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genAddSub(1, 9, 1, 9);
+    assert(p.display && p.answer, 'has display and answer');
+    const ans = parseInt(p.answer);
+    assert(!isNaN(ans), 'answer is numeric');
+    assert(ans >= 0, 'answer is non-negative');
+  }
+});
+
+suite('Generator: genMulDiv()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genMulDiv(2, 12, 2, 12);
+    assert(p.display && p.answer, 'has display and answer');
+    const ans = parseInt(p.answer);
+    assert(!isNaN(ans) && ans > 0, 'answer is positive integer');
+  }
+});
+
+suite('Generator: genFractionSimplify()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genFractionSimplify();
+    assert(p.answer.includes('/'), 'answer is a fraction');
+    const [n, d] = p.answer.split('/').map(Number);
+    assert(n < d, 'proper fraction (n < d)');
+    assert(gcd(n, d) === 1, 'fraction is fully simplified');
+  }
+});
+
+suite('Generator: genFractionAddSub()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genFractionAddSub();
+    assert(p.answer.includes('/'), 'answer is a fraction');
+    const [n, d] = p.answer.split('/').map(Number);
+    assert(d > 0, 'denominator is positive');
+    assert(gcd(n, d) === 1, 'answer is simplified');
+  }
+});
+
+suite('Generator: genFractionMulDiv()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genFractionMulDiv();
+    assert(p.answer.includes('/'), 'answer is a fraction');
+    const [n, d] = p.answer.split('/').map(Number);
+    assert(d > 0, 'denominator is positive');
+  }
+});
+
+suite('Generator: genPercentBasic()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genPercentBasic();
+    assert(p.display.includes('%'), 'display includes %');
+    const ans = parseFloat(p.answer);
+    assert(!isNaN(ans) && ans > 0, 'answer is positive number');
+    assert(Number.isInteger(ans), 'answer is whole number');
+  }
+});
+
+suite('Generator: genRatioSimplify()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genRatioSimplify();
+    assert(p.answer.includes(':'), 'answer has colon');
+    const [a, b] = p.answer.split(':').map(Number);
+    assert(a !== b, 'sides are different');
+    assert(gcd(a, b) === 1, 'ratio is fully simplified');
+  }
+});
+
+suite('Generator: genProportion()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genProportion();
+    assert(p.display.includes('?'), 'display has missing value');
+    const ans = parseInt(p.answer);
+    assert(!isNaN(ans) && ans > 0, 'answer is positive integer');
+  }
+});
+
+suite('Generator: genTwoStepEq()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genTwoStepEq();
+    assert(p.display.includes('x'), 'has variable x');
+    const x = parseInt(p.answer);
+    assert(x >= 1 && x <= 10, 'answer in range 1-10');
+  }
+});
+
+suite('Generator: genPerfectSquare()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genPerfectSquare();
+    const ans = parseInt(p.answer);
+    assert(ans * ans === parseInt(p.display.match(/\d+/)[0]), 'answer squared matches input');
+  }
+});
+
+suite('Generator: genTriangleAngle()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genTriangleAngle();
+    const angles = p.display.match(/\d+/g).map(Number);
+    const missing = parseInt(p.answer);
+    assert(angles[0] + angles[1] + missing === 180, 'angles sum to 180');
+  }
+});
+
+suite('Generator: genSlope()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genSlope();
+    const nums = p.display.match(/-?\d+/g).map(Number);
+    const [x1, y1, x2, y2] = nums;
+    const expected = (y2 - y1) / (x2 - x1);
+    assert(parseInt(p.answer) === expected, 'slope = rise/run');
+  }
+});
+
+suite('Generator: genDistance()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genDistance();
+    const ans = parseInt(p.answer);
+    assert(ans > 0, 'distance is positive');
+  }
+});
+
+suite('Generator: genDerivativePower()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genDerivativePower();
+    const ans = parseInt(p.answer);
+    assert(!isNaN(ans), 'answer is numeric');
+    assert(p.display.includes('d/dx'), 'display shows derivative notation');
+  }
+});
+
+suite('Generator: genFactorial()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genFactorial();
+    const n = parseInt(p.display);
+    let f = 1; for (let j = 2; j <= n; j++) f *= j;
+    assert(parseInt(p.answer) === f, `${n}! = ${f}`);
+  }
+});
+
+suite('Generator: genCombination()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genCombination();
+    const ans = parseInt(p.answer);
+    assert(ans > 0, 'combination is positive');
+    assert(p.display.startsWith('C('), 'display uses C(n,r) notation');
+  }
+});
+
+suite('Generator: genDotProduct()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genDotProduct();
+    const ans = parseInt(p.answer);
+    assert(!isNaN(ans), 'answer is numeric');
+  }
+});
+
+suite('Generator: genDeterminant()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genDeterminant();
+    const ans = parseInt(p.answer);
+    assert(!isNaN(ans), 'answer is numeric');
+    assert(p.display.includes('det'), 'display says det');
+  }
+});
+
+suite('Generator: genGradientStep()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genGradientStep();
+    const ans = parseFloat(p.answer);
+    assert(!isNaN(ans), 'answer is numeric');
+    assert(p.display.includes('lr='), 'display includes learning rate');
+  }
+});
+
+suite('Generator: genMSE()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genMSE();
+    const ans = parseFloat(p.answer);
+    assert(ans >= 0, 'MSE is non-negative');
+  }
+});
+
+suite('Generator: genChainRule()', () => {
+  for (let i = 0; i < 20; i++) {
+    const p = genChainRule();
+    const ans = parseInt(p.answer);
+    assert(!isNaN(ans), 'answer is numeric');
+    assert(p.display.includes('d/dx'), 'display shows derivative');
+  }
+});
+
+suite('Topics: structure', () => {
+  assert(TOPICS.length === 26, '26 topics total');
+  assert(MODULES.length === 8, '8 modules total');
+
+  TOPICS.forEach(t => {
+    assert(t.id && t.module && t.name && t.levels.length > 0, `${t.id} has required fields`);
+    assert(MODULES.some(m => m.id === t.module), `${t.id} has valid module`);
+    t.prereqs.forEach(p => {
+      assert(TOPICS.some(x => x.id === p), `${t.id} prereq "${p}" exists`);
+    });
+  });
+
+  MODULES.forEach(m => {
+    const modTopics = TOPICS.filter(t => t.module === m.id);
+    assert(modTopics.length > 0, `module ${m.id} has topics`);
+  });
+});
+
+suite('Topics: every topic has a lesson', () => {
+  TOPICS.forEach(t => {
+    assert(LESSONS[t.id], `${t.id} has lesson content`);
+    assert(LESSONS[t.id].length > 0, `${t.id} lesson has steps`);
+  });
+});
+
+suite('Topics: every level generator works', () => {
+  TOPICS.forEach(t => {
+    t.levels.forEach((level, li) => {
+      const p = level.gen();
+      assert(p.display && p.answer, `${t.id} level ${li} generates valid problem`);
+    });
+  });
+});
+
+suite('Topics: no circular prerequisites', () => {
+  function hasCircle(topicId, visited = new Set()) {
+    if (visited.has(topicId)) return true;
+    visited.add(topicId);
+    const topic = TOPICS.find(t => t.id === topicId);
+    return topic.prereqs.some(p => hasCircle(p, new Set(visited)));
+  }
+  TOPICS.forEach(t => {
+    assert(!hasCircle(t.id), `${t.id} has no circular prereqs`);
+  });
+});
+
+suite('State: profile lifecycle', () => {
+  // Clear state
+  localStorage.removeItem(STORAGE_KEY);
+
+  const s1 = loadState();
+  assert(s1.activeProfile === null, 'starts with no active profile');
+  assert(Object.keys(s1.profiles).length === 0, 'starts with no profiles');
+
+  createProfile('Test User');
+  const s2 = loadState();
+  assert(s2.activeProfile === 'test_user', 'active profile set after create');
+  assert(s2.profiles['test_user'].name === 'Test User', 'profile name stored');
+
+  const p = getProfile();
+  assert(p !== null, 'getProfile returns profile');
+  assert(p.name === 'Test User', 'getProfile returns correct profile');
+
+  createProfile('Second');
+  assert(loadState().activeProfile === 'second', 'switched to new profile');
+
+  switchProfile('test_user');
+  assert(loadState().activeProfile === 'test_user', 'switchProfile works');
+
+  assert(getTopicStatus('add_sub') === MASTERY_LEVELS.NOT_STARTED, 'new topic is not_started');
+  assert(getTopicProgress('add_sub') === 0, 'not_started progress is 0');
+
+  updateProfile(p => {
+    p.topics['add_sub'] = { status: MASTERY_LEVELS.LEARNING };
+  });
+  assert(getTopicStatus('add_sub') === MASTERY_LEVELS.LEARNING, 'updateProfile works');
+  assert(getTopicProgress('add_sub') === 33, 'learning progress is 33');
+
+  updateProfile(p => {
+    p.topics['add_sub'] = { status: MASTERY_LEVELS.DRILLING };
+  });
+  assert(getTopicProgress('add_sub') === 66, 'drilling progress is 66');
+
+  updateProfile(p => {
+    p.topics['add_sub'] = { status: MASTERY_LEVELS.MASTERED };
+  });
+  assert(getTopicProgress('add_sub') === 100, 'mastered progress is 100');
+
+  // Clean up
+  localStorage.removeItem(STORAGE_KEY);
+});
+
+suite('Diagnostic: generates correct number of questions', () => {
+  const qs = generateDiagnostic();
+  const arithCount = TOPICS.filter(t => t.module === 'arithmetic').length;
+  assert(qs.length === arithCount * 2, `${arithCount * 2} questions (2 per arithmetic topic)`);
+  qs.forEach(q => {
+    assert(q.topic && q.difficulty && q.display && q.answer, 'each question has required fields');
+    assert(['easy', 'hard'].includes(q.difficulty), 'difficulty is easy or hard');
+  });
+});
+
+// ============================================================
+// RENDER RESULTS
+// ============================================================
+const out = document.getElementById('results');
+let html = '';
+let currentSuite = '';
+
+results.forEach(r => {
+  if (r.suite) {
+    if (currentSuite) html += '</div>';
+    currentSuite = r.suite;
+    html += `<div class="suite"><div class="suite-name">${r.suite}</div>`;
+  } else {
+    html += `<div class="test-line ${r.pass ? 'pass' : 'fail'}">${r.pass ? 'PASS' : 'FAIL'} ${r.name}</div>`;
+  }
+});
+if (currentSuite) html += '</div>';
+
+const allPassed = totalFail === 0;
+html += `<div class="summary ${allPassed ? 'summary-pass' : 'summary-fail'}">
+  ${totalPass} passed, ${totalFail} failed (${totalPass + totalFail} total)
+</div>`;
+
+out.innerHTML = html;
+document.title = `${allPassed ? 'PASS' : 'FAIL'} — Math Frontier Tests`;
+</script>
+</body>
+</html>
